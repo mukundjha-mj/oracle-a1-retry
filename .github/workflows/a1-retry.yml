@@ -20,6 +20,11 @@ jobs:
     timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
+      - name: Keep the schedule enabled (guards GitHub's 60-day inactivity pause)
+        continue-on-error: true
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/a1-retry.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
