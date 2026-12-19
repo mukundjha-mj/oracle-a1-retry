@@ -1,0 +1,12 @@
+name: test-notify
+on: workflow_dispatch
+permissions:
+  issues: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh issue create --repo "$GITHUB_REPOSITORY" --title "TEST: notification check (not the real VM)" --body "If this reached your inbox, the real 'Oracle VM is ready' email will too. You can close this issue." --assignee "$OWNER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
