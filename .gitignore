@@ -1,0 +1,4 @@
+notify.md
+*.pem
+.env
+__pycache__/

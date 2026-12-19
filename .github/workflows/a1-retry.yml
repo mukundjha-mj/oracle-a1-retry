@@ -1,0 +1,54 @@
+name: oracle-a1-retry
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # every hour; each run keeps trying for ~54 min
+  workflow_dispatch: {}
+
+concurrency:
+  group: a1-retry
+  cancel-in-progress: false
+
+permissions:
+  actions: write   # lets the job disable this workflow once the VM exists
+  contents: read
+  issues: write    # the notification: GitHub emails new issues to the repo owner
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet oci
+      - id: launch
+        run: python a1_retry_cloud.py
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+      - name: Notify (VM ready) and stop the schedule
+        if: steps.launch.outputs.done == 'true'
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Oracle VM is ready" --body-file notify.md --assignee "$OWNER"
+          gh workflow disable oracle-a1-retry --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+      - name: Notify (retry stopped on an unexpected error)
+        if: steps.launch.outputs.error == 'true'
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Oracle VM retry stopped: unexpected error" --body-file notify.md --assignee "$OWNER"
+          gh workflow disable oracle-a1-retry --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
