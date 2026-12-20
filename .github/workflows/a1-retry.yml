@@ -3,7 +3,12 @@ name: oracle-a1-retry
 on:
   schedule:
     - cron: "7 * * * *"   # hourly; GitHub drops many of these, so each run tries for ~5.6 h
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How long this run keeps trying (chained runs use the default 330)"
+        required: false
+        default: "330"
 
 concurrency:
   group: a1-retry
@@ -41,7 +46,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
-          RUN_MINUTES: "330"   # leaves room for setup, a 2-min backoff, the 10-min IP wait and a 5-min crash delay
+          RUN_MINUTES: ${{ inputs.minutes || '330' }}   # leaves room for setup, a 2-min backoff, the 10-min IP wait and a 5-min crash delay
       - name: Notify (VM ready) and stop the schedule
         if: steps.launch.outputs.done == 'true'
         run: |
