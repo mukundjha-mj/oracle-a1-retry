@@ -41,7 +41,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
-          RUN_MINUTES: "335"   # leaves room for setup, a 2-min backoff and the 10-min IP wait
+          RUN_MINUTES: "330"   # leaves room for setup, a 2-min backoff, the 10-min IP wait and a 5-min crash delay
       - name: Notify (VM ready) and stop the schedule
         if: steps.launch.outputs.done == 'true'
         run: |
@@ -58,3 +58,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
+      - name: Chain the next run (24h coverage; the hourly schedule is only a backup)
+        if: always() && steps.launch.outputs.done != 'true' && steps.launch.outputs.error != 'true'
+        run: |
+          # If the script crashed (Oracle/network outage), wait 5 min so a broken state doesn't loop fast.
+          if [ "$LAUNCH_OUTCOME" != "success" ]; then sleep 300; fi
+          gh workflow run a1-retry.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAUNCH_OUTCOME: ${{ steps.launch.outcome }}
