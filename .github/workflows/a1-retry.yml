@@ -2,7 +2,7 @@ name: oracle-a1-retry
 
 on:
   schedule:
-    - cron: "7 * * * *"   # every hour; each run keeps trying for ~54 min
+    - cron: "7 * * * *"   # hourly; GitHub drops many of these, so each run tries for ~5.6 h
   workflow_dispatch: {}
 
 concurrency:
@@ -17,7 +17,7 @@ permissions:
 jobs:
   retry:
     runs-on: ubuntu-latest
-    timeout-minutes: 58
+    timeout-minutes: 355   # GitHub max is 360
     steps:
       - uses: actions/checkout@v4
       - name: Keep the schedule enabled (guards GitHub's 60-day inactivity pause)
@@ -41,6 +41,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          RUN_MINUTES: "335"   # leaves room for setup, a 2-min backoff and the 10-min IP wait
       - name: Notify (VM ready) and stop the schedule
         if: steps.launch.outputs.done == 'true'
         run: |
